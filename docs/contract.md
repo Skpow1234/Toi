@@ -72,7 +72,7 @@ Not yet decided; flagged here on purpose.
 - **Transitive tag alignment:** Ishidatami may itself fetch Chakai and Irodori; how Toi's `CHAKAI_TAG` / `IRODORI_TAG` pins are reconciled with Ishidatami's (FetchContent keeps the first declaration) is undecided.
 - **Chakai ticks / min Chakai version:** Toi text uses no ticks, so Chakai stays at v0.1.0; revisit if validation timing or spinners need ticks.
 - **Form/field lifecycle API:** creation, adding fields with bound out pointers, and freeing are not in the API sketch.
-- **`toi_form_view` output:** the sketch uses `void *out_buf`; the real output type (string buffer, Ishidatami view, ...) is undecided.
+- **`toi_form_view` output:** the sketch uses `void *out_buf`; the real output type (string buffer, Ishidatami view, ...) is undecided. Kuchi v0.1.0 presents an ANSI string, so a string result is the likely fit.
 - **Validation API:** how validators are registered and how error messages are exposed is undecided.
 - **Password field:** optional, planned for M3; echo behavior and wipe API undecided.
 - **Chakai fake scope:** how closely `chakai_fake` must mirror Chakai's real message types is undecided (headers always come from Chakai).
