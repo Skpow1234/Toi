@@ -11,9 +11,15 @@ toi/
     toi_field_select.c
     toi_field_confirm.c
     toi_validate.c
+  cmake/Dependencies.cmake      # FetchContent pins (CHAKAI_TAG, ISHIDATAMI_TAG, IRODORI_TAG)
   tests/
+    fakes/chakai_fake.{h,c}     # scripted msg driver for unit tests
   examples/signup_form.c
+  docs/
   CMakeLists.txt
+  CHANGELOG.md
+  Containerfile
+  .gitignore
   README.md
 ```
 

@@ -7,6 +7,10 @@ Inspiration (ideas only, not an API clone): **Huh** — structured forms and
 prompts. **Toi** asks; it does not invent a second event loop or talk to the
 console.
 
+Toi is an independent repo: clone it alone, build it and run its unit tests;
+upstream dependencies are fetched automatically and consumers pin an exact
+release tag (see [contract.md](contract.md) and [development.md](development.md)).
+
 ---
 
 ## What we are building
@@ -19,7 +23,7 @@ A **forms layer** that:
 4. Runs as a **Chakai** program or sub-model
 5. Renders using **Ishidatami** stones + **Irodori** style
 
-### In scope (v1, after Ishidatami MVP)
+### In scope (v1; required upstream versions: see [relations.md#requires](relations.md#requires))
 
 | Area | Details |
 |------|---------|
@@ -44,6 +48,6 @@ A **forms layer** that:
 | Question | Answer |
 |----------|--------|
 | What is Toi? | **Questions / forms** on Chakai + Ishidatami |
-| When? | After the five stones exist |
+| Requires? | See [relations.md#requires](relations.md#requires) |
 | MVP? | Text + select + confirm, validate, submit/cancel |
 | Must not? | Bypass Chakai with blocking prompts |
