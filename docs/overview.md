@@ -3,9 +3,8 @@
 **問い** — *question*  
 Forms and multi-step prompts for the Chakai Stack. C17 static library.
 
-Inspiration (ideas only, not an API clone): **Huh** — structured forms and
-prompts. **Toi** asks; it does not invent a second event loop or talk to the
-console.
+**Toi** asks: structured forms and prompts. It does not invent a second event
+loop or talk to the console.
 
 Toi is an independent repo: clone it alone, build it and run its unit tests;
 upstream dependencies are fetched automatically and consumers pin an exact
@@ -37,9 +36,9 @@ A **forms layer** that:
 
 - Parallel input stack bypassing Chakai
 - Web-style reactive forms framework
-- Every Huh field type on day one
+- Every possible field type on day one
 - Direct Kuchi usage
-- Cloning Huh APIs
+- Copying another toolkit's API surface
 
 ---
 
