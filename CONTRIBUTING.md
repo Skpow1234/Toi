@@ -24,8 +24,7 @@ podman run --rm -v "${PWD}:/work/Toi" -w /work/Toi toi-dev bash -c "cmake -S . -
 - If you changed anything that needs a real terminal, run the `integration` tests too
   (`ctest -L integration`).
 - Docs-only changes do not need a build, but tables, links and code fences must stay valid.
-- Until `CMakeLists.txt` exists in this repo, there is nothing to build; the rule starts
-  applying with the first code.
+- This rule applies from the first code onward (`CMakeLists.txt` exists since v0.1.0).
 
 ## Rule 2 - At least 5 unit tests per feature
 

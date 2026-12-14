@@ -5,8 +5,8 @@
 | Choice | Recommendation |
 |--------|----------------|
 | Language | **C17** |
-| Build | CMake target `toi` (static), exported as `Toi::toi`; dependencies fetched by tag via FetchContent (see [development.md](development.md#dependencies)) |
+| Build | CMake >= 3.20, C17 where CMake knows it (C11 on CMake 3.20), warnings `-Wall -Wextra -Wpedantic` (`/W4` on MSVC), `TOI_WARNINGS_AS_ERRORS` / `TOI_BUILD_TESTS` / `TOI_BUILD_EXAMPLES`; CMake target `toi` (static), exported as `Toi::toi`; dependencies fetched by tag via FetchContent (see [development.md](development.md#dependencies)) |
 | Containers | Podman (Linux gcc image via `Containerfile`); see [development.md](development.md) |
-| Test | Validation unit tests; form navigation tests with fake msgs (`chakai_fake`, see [development.md](development.md#standalone-mode)) |
+| Test | Unit tests (label `unit`) with a scripted Chakai fake (`chakai_fake`, see [development.md](development.md#standalone-mode)): state machine, golden renders, program wiring; pty integration tests (label `integration`, Linux) for the demo. Self-written test helper, no external framework; ASan + UBSan and `-Werror` builds in the verification routine |
 | Deps | Fetched by git tag via FetchContent (see [development.md](development.md#dependencies)); list and minimum versions in [relations.md#requires](relations.md#requires) |
 | Requires | See [relations.md#requires](relations.md#requires) |
