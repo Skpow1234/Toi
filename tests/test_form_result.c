@@ -107,8 +107,8 @@ TEST(wipe_zeroes_the_whole_buffer_but_keeps_the_status)
     }
     TT_CHECK(toi_form_finished(&f, &r)); /* still submitted, with an empty value */
     TT_CHECK(r.ok && r.len == 0);
-    TT_CHECK_EQ(f.input.len, 0);
-    TT_CHECK_EQ(f.input.cursor, 0);
+    TT_CHECK_EQ(f.fields[0].input.len, 0);
+    TT_CHECK_EQ(f.fields[0].input.cursor, 0);
 }
 
 TEST(wipe_while_running_empties_the_field)
@@ -135,7 +135,7 @@ TEST(wipe_and_reset_ignore_null_and_uninitialized_forms)
     toi_form_wipe(&zero);
     toi_form_reset(&zero);
     TT_CHECK_EQ(zero.status, TOI_STATUS_RUNNING);
-    TT_CHECK(zero.input.buf == NULL);
+    TT_CHECK(zero.fields[0].input.buf == NULL);
 }
 
 TEST(reset_starts_a_finished_form_over)
@@ -150,7 +150,7 @@ TEST(reset_starts_a_finished_form_over)
     toi_form_reset(&f);
     TT_CHECK(!toi_form_finished(&f, &r));
     TT_CHECK_STR(buf, "");
-    TT_CHECK(f.input.focused);
+    TT_CHECK(f.fields[0].input.focused);
     feed(&f, "type:two enter"); /* it can be submitted again */
     TT_CHECK(toi_form_finished(&f, &r) && r.ok);
     TT_CHECK_STR(r.value, "two");
@@ -166,7 +166,7 @@ TEST(reset_after_cancel_and_label_survive)
     TT_CHECK_EQ(f.status, TOI_STATUS_CANCELLED);
     toi_form_reset(&f);
     TT_CHECK_EQ(f.status, TOI_STATUS_RUNNING);
-    TT_CHECK_STR(f.label, "Label");
+    TT_CHECK_STR(f.fields[0].label, "Label");
 }
 
 TEST(a_form_can_be_copied_by_value)

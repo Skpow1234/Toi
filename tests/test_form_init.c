@@ -16,13 +16,13 @@ TEST(defaults_after_init)
 
     memset(buf, 'x', sizeof buf);
     TT_CHECK_EQ(toi_form_init_text(&f, &spec), TOI_OK);
-    TT_CHECK_EQ(f.kind, TOI_FIELD_TEXT);
+    TT_CHECK_EQ(f.fields[0].kind, TOI_FIELD_TEXT);
     TT_CHECK_EQ(f.status, TOI_STATUS_RUNNING);
-    TT_CHECK(f.input.focused);
-    TT_CHECK(f.input.buf == buf && f.input.cap == sizeof buf);
+    TT_CHECK(f.fields[0].input.focused);
+    TT_CHECK(f.fields[0].input.buf == buf && f.fields[0].input.cap == sizeof buf);
     TT_CHECK_STR(buf, ""); /* the field starts empty */
-    TT_CHECK_STR(f.label, "Name");
-    TT_CHECK_STR(f.placeholder, "your name");
+    TT_CHECK_STR(f.fields[0].label, "Name");
+    TT_CHECK_STR(f.fields[0].placeholder, "your name");
     TT_CHECK_EQ(f.cols, 0);
     TT_CHECK(!toi_form_finished(&f, &r));
 }
@@ -66,7 +66,7 @@ TEST(negative_max_chars_is_rejected)
     TT_CHECK_EQ(toi_form_init_text(&f, &spec), TOI_ERR_ARG);
     spec.max_chars = 3;
     TT_CHECK_EQ(toi_form_init_text(&f, &spec), TOI_OK);
-    TT_CHECK_EQ(f.input.max_chars, 3);
+    TT_CHECK_EQ(f.fields[0].input.max_chars, 3);
 }
 
 TEST(bad_arguments_leave_the_buffer_and_the_form_alone)
@@ -93,8 +93,8 @@ TEST(initial_text_is_placed_with_the_caret_at_the_end)
 
     TT_CHECK_EQ(toi_form_init_text(&f, &spec), TOI_OK);
     TT_CHECK_STR(buf, "caf" EACUTE);
-    TT_CHECK_EQ(f.input.cursor, strlen(buf));
-    TT_CHECK_EQ(f.input.len, strlen(buf));
+    TT_CHECK_EQ(f.fields[0].input.cursor, strlen(buf));
+    TT_CHECK_EQ(f.fields[0].input.len, strlen(buf));
 }
 
 TEST(initial_text_that_does_not_fit_is_a_buffer_error)
@@ -155,8 +155,8 @@ TEST(init_again_starts_over)
     spec.label = "Two";
     TT_CHECK_EQ(toi_form_init_text(&f, &spec), TOI_OK);
     TT_CHECK_EQ(f.status, TOI_STATUS_RUNNING);
-    TT_CHECK(f.input.focused);
-    TT_CHECK_STR(f.label, "Two");
+    TT_CHECK(f.fields[0].input.focused);
+    TT_CHECK_STR(f.fields[0].label, "Two");
 }
 
 TEST(label_and_placeholder_are_sanitized_copies)
@@ -167,10 +167,10 @@ TEST(label_and_placeholder_are_sanitized_copies)
     ToiTextSpec spec = {label, "p\x01q\xC2\x85r", buf, sizeof buf, 0, NULL};
 
     TT_CHECK_EQ(toi_form_init_text(&f, &spec), TOI_OK);
-    TT_CHECK_STR(f.label, "A[31mB C?"); /* ESC dropped, TAB -> space, bad byte -> ? */
-    TT_CHECK_STR(f.placeholder, "pqr");  /* C0 and C1 controls dropped */
+    TT_CHECK_STR(f.fields[0].label, "A[31mB C?"); /* ESC dropped, TAB -> space, bad byte -> ? */
+    TT_CHECK_STR(f.fields[0].placeholder, "pqr");  /* C0 and C1 controls dropped */
     label[0] = 'Z';
-    TT_CHECK_EQ(f.label[0], 'A'); /* a copy: later changes by the caller do not show */
+    TT_CHECK_EQ(f.fields[0].label[0], 'A'); /* a copy: later changes by the caller do not show */
 }
 
 TEST(long_label_is_cut_at_a_character_boundary)
@@ -187,7 +187,7 @@ TEST(long_label_is_cut_at_a_character_boundary)
     }
     label[i] = '\0';
     TT_CHECK_EQ(toi_form_init_text(&f, &spec), TOI_OK);
-    n = strlen(f.label);
+    n = strlen(f.fields[0].label);
     TT_CHECK(n <= TOI_TEXT_MAX_LABEL && n + 3 > TOI_TEXT_MAX_LABEL);
     TT_CHECK_EQ(n % 3, 0); /* never half a character */
 }

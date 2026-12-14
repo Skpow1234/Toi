@@ -6,9 +6,11 @@
  */
 #include "internal.h"
 
-/* Big enough for a 1024-column terminal: label <= 512 bytes, hint, prompt, the field row
- * (<= 1024 cells of up to 4 bytes) and the escape sequences around them. */
-#define VIEW_SCRATCH 16384
+/* Scratch for one frame. A frame is one padded row per layout row (about the terminal width, plus the
+ * escape sequences the widgets add), so any ordinary terminal and form fit with room to spare. The
+ * extreme case, a 1024-column terminal with a form of eight select fields, does not: it is then drawn
+ * narrower (see below) instead of failing. */
+#define VIEW_SCRATCH 65536
 
 int toi_form_view(const ToiForm *f, ChakaiView *out)
 {
@@ -28,6 +30,10 @@ int toi_form_view(const ToiForm *f, ChakaiView *out)
         rows = TOI_MAX_VIEW_HEIGHT;
     }
     n = toi_form_render(f, cols, rows, chakai_view_color_level(out), frame, sizeof frame);
+    while (n == TOI_ERR_BUFFER && cols > 16) { /* too big for the scratch: draw a narrower frame */
+        cols = cols * 3 / 4;
+        n = toi_form_render(f, cols, rows, chakai_view_color_level(out), frame, sizeof frame);
+    }
     if (n < 0) {
         return n;
     }

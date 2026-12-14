@@ -55,5 +55,6 @@ Every feature ships with **at least 5 unit tests in the same commit**.
 - [ ] Build is warning-free and `ctest` passes locally (Rule 1)
 - [ ] New feature has at least 5 unit tests (Rule 2)
 - [ ] `CHANGELOG.md` updated under `## [Unreleased]`
-- [ ] Docs changed if the public API or behavior changed (`docs/contract.md`, `docs/development.md`)
+- [ ] Docs changed if the public API or behavior changed (`docs/contract.md`, `docs/development.md`, and `docs/keymap.md` if a key changed)
+- [ ] No raw terminal escape sequence in `src/`, `include/` or `examples/` (the `sources.no_raw_vt` test checks it)
 - [ ] Commit message lists any platform or test tier that was **not** run

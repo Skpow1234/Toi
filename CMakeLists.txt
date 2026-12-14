@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(Toi VERSION 0.1.0 LANGUAGES C)
+project(Toi VERSION 0.4.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 
@@ -68,6 +68,9 @@ endfunction()
 # nothing in the library calls chakai_run, so the unit tests can replace the view with a fake.
 add_library(toi STATIC
   src/toi_form.c
+  src/toi_field_select.c
+  src/toi_field_confirm.c
+  src/toi_validate.c
   src/toi_render.c
   src/toi_program.c)
 add_library(Toi::toi ALIAS toi)
@@ -92,9 +95,11 @@ install(EXPORT ToiTargets
 
 # --- examples -----------------------------------------------------------------------------
 if(TOI_BUILD_EXAMPLES)
-  add_executable(text_form examples/text_form.c)
-  target_link_libraries(text_form PRIVATE toi)
-  toi_configure_target(text_form)
+  foreach(_demo text_form signup_form)
+    add_executable(${_demo} examples/${_demo}.c)
+    target_link_libraries(${_demo} PRIVATE toi)
+    toi_configure_target(${_demo})
+  endforeach()
 endif()
 
 # --- tests --------------------------------------------------------------------------------

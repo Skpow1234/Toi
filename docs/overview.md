@@ -16,7 +16,7 @@ release tag (see [contract.md](contract.md) and [development.md](development.md)
 
 A **forms layer** that:
 
-1. Groups fields (text, select, confirm, later password)
+1. Groups fields (text, select, confirm, password)
 2. Validates and surfaces error messages
 3. Supports submit / cancel flows
 4. Runs as a **Chakai** program or sub-model
@@ -26,7 +26,7 @@ A **forms layer** that:
 
 | Area | Details |
 |------|---------|
-| Field types | Text, select/list, confirm; password optional |
+| Field types | Text, select/list, confirm, password (all in v0.4.0) |
 | Groups | Ordered fields; optional sections/titles |
 | Validation | Per-field + whole-form; message strings |
 | Navigation | Next/prev field; submit; cancel |

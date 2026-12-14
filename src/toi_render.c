@@ -1,13 +1,23 @@
-/* Drawing the form as an ANSI string, and sanitizing the texts Toi copies. Pure functions. */
+/*
+ * Drawing the form as an ANSI string, and sanitizing the texts Toi copies. Pure functions.
+ *
+ * Toi writes no terminal control strings itself: every row is drawn by an Ishidatami widget
+ * (a one-row viewport for static texts, input, list, confirm), which addresses its own cells
+ * and pads them to the full width, and Irodori styles the text. That keeps this file free of
+ * raw escape sequences (checked by tests/check_no_raw_vt.cmake) and routes every text, validation
+ * messages included, through the widgets' own clipping and control-character filtering.
+ */
 #include "internal.h"
+
+#include <ishidatami/viewport.h>
 
 #include <stdio.h>
 #include <string.h>
 
-#define PROMPT      "> "
-#define PROMPT_COLS 2
-#define HINT        "Enter submit  Esc cancel"
-#define ELLIPSIS    "\xE2\x80\xA6" /* U+2026 */
+#define PROMPT       "> "
+#define GUTTER       "  "
+#define GUTTER_COLS  2
+#define ERROR_PREFIX "! "
 
 /* ---- sanitizing ------------------------------------------------------------------------------ */
 
@@ -104,52 +114,6 @@ typedef struct {
     size_t len;  /* bytes that would be written, even past cap */
 } Sink;
 
-static void sink_put(Sink *s, const char *p, size_t n)
-{
-    if (s->dst != NULL && s->len + n < s->cap) { /* < keeps room for the NUL */
-        memcpy(s->dst + s->len, p, n);
-    }
-    s->len += n;
-}
-
-static void sink_puts(Sink *s, const char *p)
-{
-    sink_put(s, p, strlen(p));
-}
-
-static void sink_move(Sink *s, int row)
-{
-    char seq[24];
-    int n = snprintf(seq, sizeof seq, "\x1b[%d;1H", row + 1);
-
-    if (n > 0 && (size_t)n < sizeof seq) {
-        sink_put(s, seq, (size_t)n);
-    }
-}
-
-/* `text` cut to `cols` columns (with an ellipsis), styled, and written. Nothing if cols <= 0 or
- * the text is empty. */
-static int sink_styled(Sink *s, const char *text, int cols, IrodoriStyle style, irodori_color_level level)
-{
-    char cut[TOI_TEXT_MAX_LABEL + 16];
-    char styled[TOI_TEXT_MAX_LABEL + 16 + 64];
-    int n;
-
-    if (cols <= 0 || text[0] == '\0') {
-        return 0;
-    }
-    n = irodori_truncate(cut, sizeof cut, text, IRODORI_NPOS, cols, ELLIPSIS);
-    if (n < 0) {
-        return TOI_ERR_BUFFER;
-    }
-    n = irodori_render(styled, sizeof styled, cut, style, level);
-    if (n < 0) {
-        return TOI_ERR_BUFFER;
-    }
-    sink_put(s, styled, (size_t)n);
-    return 0;
-}
-
 static int map_ishidatami(int rc)
 {
     switch (rc) {
@@ -159,29 +123,228 @@ static int map_ishidatami(int rc)
     }
 }
 
-static int sink_input(Sink *s, const IshidatamiInput *in, int x, int y, int w, irodori_color_level level)
-{
-    int need = ishidatami_input_view(in, x, y, w, 1, level, NULL, 0);
-
-    if (need < 0) {
-        return map_ishidatami(need);
+/* One function per widget: ask how many bytes the view needs, then write it if it still fits. */
+#define DEFINE_SINK_VIEW(NAME, TYPE, FN) \
+    static int NAME(Sink *s, const TYPE *w, int x, int y, int cw, int ch, irodori_color_level level) \
+    { \
+        int need = FN(w, x, y, cw, ch, level, NULL, 0); \
+        \
+        if (need < 0) { \
+            return map_ishidatami(need); \
+        } \
+        if (s->dst != NULL && s->len + (size_t)need < s->cap) { \
+            int got = FN(w, x, y, cw, ch, level, s->dst + s->len, s->cap - s->len); \
+            \
+            if (got != need) { \
+                return got < 0 ? map_ishidatami(got) : TOI_ERR_STATE; \
+            } \
+        } \
+        s->len += (size_t)need; \
+        return 0; \
     }
-    if (s->dst != NULL && s->len + (size_t)need < s->cap) {
-        int got = ishidatami_input_view(in, x, y, w, 1, level, s->dst + s->len, s->cap - s->len);
 
-        if (got != need) {
-            return got < 0 ? map_ishidatami(got) : TOI_ERR_STATE;
+DEFINE_SINK_VIEW(sink_viewport, IshidatamiViewport, ishidatami_viewport_view)
+DEFINE_SINK_VIEW(sink_input, IshidatamiInput, ishidatami_input_view)
+DEFINE_SINK_VIEW(sink_list, IshidatamiList, ishidatami_list_view)
+DEFINE_SINK_VIEW(sink_confirm, IshidatamiConfirm, ishidatami_confirm_view)
+
+/* ---- drawing ----------------------------------------------------------------------------------- */
+
+typedef struct {
+    Sink               *sink;
+    const ToiForm      *form;
+    int                 cols;
+    int                 rows;
+    irodori_color_level level;
+    bool                multi;   /* more than one field: a gutter marks the focused one */
+    bool                compact; /* single field, one row: the control only */
+    int                 cx;      /* first column of the field contents */
+} Ctx;
+
+/* `text` cut to `w` columns (with an ellipsis), styled, in the one-row region (x, y, w); the rest of the
+ * row is padded with blanks. An empty text just blanks the region. Nothing if the row is off screen. */
+static int paint(const Ctx *c, int x, int y, int w, const char *text, IrodoriStyle style)
+{
+    char cut[TOI_TEXT_MAX_LABEL + 16];
+    IshidatamiViewport v;
+
+    if (w <= 0 || y < 0 || y >= c->rows) {
+        return 0;
+    }
+    cut[0] = '\0';
+    if (text[0] != '\0' && irodori_truncate(cut, sizeof cut, text, IRODORI_NPOS, w, TOI_ELLIPSIS) < 0) {
+        return TOI_ERR_BUFFER;
+    }
+    if (ishidatami_viewport_init(&v, cut) != ISHIDATAMI_OK) {
+        return TOI_ERR_STATE;
+    }
+    v.text_style = style;
+    return sink_viewport(c->sink, &v, x, y, w, 1, c->level);
+}
+
+/* A password field's input for drawing: the same state over a buffer of one '*' per character. */
+static int paint_password(const Ctx *c, const ToiField *fld, int x, int y, int w)
+{
+    char mask[TOI_TEXT_MAX_CAP];
+    IshidatamiInput in = fld->input;
+    size_t total = 0;
+    size_t before = 0;
+    size_t i;
+
+    for (i = 0; i < fld->input.cap && fld->input.buf[i] != '\0'; i++) {
+        if (((unsigned char)fld->input.buf[i] & 0xC0u) != 0x80u) {
+            if (i < fld->input.cursor) {
+                before++;
+            }
+            total++;
         }
     }
-    s->len += (size_t)need;
-    return 0;
+    memset(mask, TOI_MASK_CHAR, total);
+    mask[total] = '\0';
+    in.buf = mask;
+    in.cap = sizeof mask;
+    in.len = total;
+    in.cursor = before;
+    in.scroll = 0;
+    in.max_chars = 0;
+    in.placeholder = fld->placeholder[0] != '\0' ? fld->placeholder : NULL;
+    return sink_input(c->sink, &in, x, y, w, 1, c->level);
+}
+
+static int paint_text_control(const Ctx *c, const ToiField *fld, int y)
+{
+    int x = c->cx;
+    int rc;
+
+    if (y < 0 || y >= c->rows) {
+        return 0;
+    }
+    if (!c->multi && c->cols >= GUTTER_COLS + 1) { /* single field: the "> " prompt */
+        rc = paint(c, 0, y, GUTTER_COLS, PROMPT, c->form->prompt_style);
+        if (rc != 0) {
+            return rc;
+        }
+        x = GUTTER_COLS;
+    }
+    if (fld->kind == TOI_FIELD_PASSWORD) {
+        return paint_password(c, fld, x, y, c->cols - x);
+    }
+    {
+        IshidatamiInput in = fld->input;
+
+        in.placeholder = fld->placeholder[0] != '\0' ? fld->placeholder : NULL;
+        return sink_input(c->sink, &in, x, y, c->cols - x, 1, c->level);
+    }
+}
+
+static int paint_select_control(const Ctx *c, const ToiField *fld, int y)
+{
+    IshidatamiList l = fld->list;
+    int h = fld->visible_rows;
+
+    if (y < 0 || y >= c->rows) {
+        return 0;
+    }
+    if (h > c->rows - y) {
+        h = c->rows - y; /* the terminal is shorter than the list: keep the highlight inside */
+    }
+    l.height = h;
+    if (l.cursor < l.offset) {
+        l.offset = l.cursor;
+    } else if (l.cursor >= l.offset + h) {
+        l.offset = l.cursor - h + 1;
+    }
+    return sink_list(c->sink, &l, c->cx, y, c->cols - c->cx, h, c->level);
+}
+
+static int block_height(const ToiField *fld)
+{
+    return fld->kind == TOI_FIELD_SELECT ? 2 + fld->visible_rows : 3;
+}
+
+/* The error row: always painted, blank when there is no error, so a corrected field leaves nothing behind. */
+static int paint_error(const Ctx *c, const ToiField *fld, int row)
+{
+    char line[TOI_TEXT_MAX_ERROR + 8];
+
+    line[0] = '\0';
+    if (fld->error[0] != '\0') {
+        (void)snprintf(line, sizeof line, "%s%s", ERROR_PREFIX, fld->error);
+    }
+    return paint(c, c->cx, row, c->cols - c->cx, line, c->form->error_style);
+}
+
+/* One field block: label, error row, then the control LAST, so the caret of a text field ends the frame. */
+static int paint_field(const Ctx *c, int idx, int top)
+{
+    const ToiForm *f = c->form;
+    const ToiField *fld = &f->fields[idx];
+    const bool focused = f->status == TOI_STATUS_RUNNING && idx == f->focus;
+    const int w = c->cols - c->cx;
+    int rc;
+
+    if (c->compact) { /* one row: only the control */
+        switch (fld->kind) {
+        case TOI_FIELD_SELECT:
+            return paint_select_control(c, fld, top);
+        case TOI_FIELD_CONFIRM: {
+            IshidatamiConfirm cf = fld->confirm;
+
+            cf.prompt = fld->label;
+            return sink_confirm(c->sink, &cf, 0, top, c->cols, 1, c->level);
+        }
+        default:
+            return paint_text_control(c, fld, top);
+        }
+    }
+
+    if (c->multi && c->cx > 0) { /* the gutter marks the focused field in a form with several */
+        rc = paint(c, 0, top, GUTTER_COLS, focused ? PROMPT : GUTTER, focused ? f->prompt_style : irodori_style_plain());
+        if (rc != 0) {
+            return rc;
+        }
+    }
+    rc = paint_error(c, fld, top + block_height(fld) - 1);
+    if (rc != 0) {
+        return rc;
+    }
+    if (fld->kind == TOI_FIELD_CONFIRM) {
+        IshidatamiConfirm cf = fld->confirm;
+        int h = c->rows - top < 2 ? c->rows - top : 2;
+
+        cf.prompt = fld->label; /* the question is the label row */
+        return h > 0 && w > 0 ? sink_confirm(c->sink, &cf, c->cx, top, w, h, c->level) : 0;
+    }
+    rc = paint(c, c->cx, top, w, fld->label, f->label_style);
+    if (rc != 0) {
+        return rc;
+    }
+    return fld->kind == TOI_FIELD_SELECT ? paint_select_control(c, fld, top + 1)
+                                         : paint_text_control(c, fld, top + 1);
+}
+static void hint_text(const ToiForm *f, char *dst, size_t cap)
+{
+    const ToiField *fld = &f->fields[f->focus];
+    const char *lead = "";
+    const bool last = f->focus == f->count - 1;
+
+    if (fld->kind == TOI_FIELD_SELECT) {
+        lead = "Up/Down choose  ";
+    } else if (fld->kind == TOI_FIELD_CONFIRM) {
+        lead = "y/n choose  ";
+    }
+    (void)snprintf(dst, cap, "%s%s%s", lead, f->count > 1 ? "Tab/Shift+Tab move  " : "",
+                   last ? "Enter submit  Esc cancel" : "Enter next  Esc cancel");
 }
 
 int toi_form_render(const ToiForm *f, int cols, int rows, irodori_color_level level, char *dst, size_t dst_sz)
 {
     Sink s;
-    IshidatamiInput in;
-    int input_row;
+    Ctx c;
+    char hint[128];
+    int tops[TOI_MAX_FIELDS];
+    int y = 0;
+    int i;
     int rc;
 
     if (f == NULL || cols < 0 || rows < 0 || cols > TOI_MAX_VIEW_WIDTH || rows > TOI_MAX_VIEW_HEIGHT ||
@@ -200,46 +363,36 @@ int toi_form_render(const ToiForm *f, int cols, int rows, irodori_color_level le
     s.dst = dst;
     s.cap = dst_sz;
     s.len = 0;
-    input_row = rows >= 2 ? 1 : 0;
+    c.sink = &s;
+    c.form = f;
+    c.cols = cols;
+    c.rows = rows;
+    c.level = level;
+    c.multi = f->count > 1;
+    c.compact = f->count == 1 && rows < 2;
+    c.cx = c.multi && cols >= GUTTER_COLS + 1 ? GUTTER_COLS : 0;
 
-    if (rows >= 2) { /* label row; always repainted so a shorter label leaves nothing behind */
-        sink_move(&s, 0);
-        rc = sink_styled(&s, f->label, cols, f->label_style, level);
+    for (i = 0; i < f->count; i++) {
+        tops[i] = y;
+        y += block_height(&f->fields[i]);
+    }
+    /* y is now the hint row. The focused field is drawn last so a text field's caret ends the frame. */
+    for (i = 0; i < f->count; i++) {
+        if (i != f->focus) {
+            rc = paint_field(&c, i, c.compact ? 0 : tops[i]);
+            if (rc != 0) {
+                return rc;
+            }
+        }
+    }
+    if (!c.compact) {
+        hint_text(f, hint, sizeof hint);
+        rc = paint(&c, 0, y, cols, hint, f->hint_style);
         if (rc != 0) {
             return rc;
         }
-        sink_puts(&s, "\x1b[K");
     }
-    if (rows >= 3) {
-        sink_move(&s, 2);
-        sink_puts(&s, "\x1b[K");
-    }
-    if (rows >= 4) {
-        sink_move(&s, 3);
-        rc = sink_styled(&s, HINT, cols, f->hint_style, level);
-        if (rc != 0) {
-            return rc;
-        }
-        sink_puts(&s, "\x1b[K");
-    }
-    if (rows >= 5) {
-        sink_move(&s, 4);
-        sink_puts(&s, "\x1b[J");
-    }
-
-    /* The field row goes last: the field view parks the terminal cursor on the caret. */
-    in = f->input;
-    in.placeholder = f->placeholder[0] != '\0' ? f->placeholder : NULL;
-    if (cols >= PROMPT_COLS + 1) {
-        sink_move(&s, input_row);
-        rc = sink_styled(&s, PROMPT, PROMPT_COLS, f->prompt_style, level);
-        if (rc != 0) {
-            return rc;
-        }
-        rc = sink_input(&s, &in, PROMPT_COLS, input_row, cols - PROMPT_COLS, level);
-    } else {
-        rc = sink_input(&s, &in, 0, input_row, cols, level);
-    }
+    rc = paint_field(&c, f->focus, c.compact ? 0 : tops[f->focus]);
     if (rc != 0) {
         return rc;
     }

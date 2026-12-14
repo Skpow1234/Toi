@@ -15,8 +15,11 @@
 #   Chakai
 #   Ishidatami
 #
-# Ishidatami v0.2.0 itself pins Irodori v0.1.0; v0.2.0 is a compatible superset (checked by
-# building Toi: Ishidatami compiles and its code runs against the Irodori pinned here).
+# Pin consistency (checked against the sources fetched at these tags): Ishidatami v0.3.0 pins Irodori
+# v0.2.0 and Chakai v0.2.0, exactly what is pinned here. Chakai v0.2.0 pins Kuchi v0.1.0 (the pin here) and
+# Irodori v0.1.0 (overridden by the Irodori pin here; v0.2.0 is a compatible superset). Toi needs
+# Ishidatami v0.3.0 for the list and confirm views it draws and the input it wraps; Irodori v0.3.0 (join /
+# stack helpers) is not needed, so it is not pinned.
 include(FetchContent)
 
 set(IRODORI_TAG "v0.2.0" CACHE STRING "Irodori git tag to fetch (use a vX.Y.Z tag once released)")
@@ -37,7 +40,7 @@ FetchContent_Declare(chakai
   GIT_TAG        ${CHAKAI_TAG})
 FetchContent_MakeAvailable(chakai)      # provides Chakai::chakai
 
-set(ISHIDATAMI_TAG "v0.2.0" CACHE STRING "Ishidatami git tag to fetch (use a vX.Y.Z tag once released)")
+set(ISHIDATAMI_TAG "v0.3.0" CACHE STRING "Ishidatami git tag to fetch (use a vX.Y.Z tag once released)")
 FetchContent_Declare(ishidatami
   GIT_REPOSITORY https://github.com/Skpow1234/Ishidatami.git
   GIT_TAG        ${ISHIDATAMI_TAG})

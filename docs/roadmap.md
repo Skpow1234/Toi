@@ -7,7 +7,7 @@ How to read the tables:
 - **Needs**: the upstream repo and the minimum tag the item relies on, or `none`. "(new)" means the upstream feature does not exist yet and would need its own request there; Toi never reaches around Chakai (see [relations.md](relations.md#layering-rules)).
 - **Priority**: P1 = needed for a form library to be usable for real (target: before v1.0.0), P2 = clearly useful, P3 = nice to have.
 - **Status**: `Planned` = we intend to do it, shape mostly clear; `Idea` = worth keeping, shape or scope not decided.
-- Items marked "(M1)" / "(M2)" / "(M3)" are already listed as milestone deliverables; they appear here only so the backlog is complete. The single text field (M0, v0.1.0) exists and is not listed.
+- Items marked "(M1)" / "(M2)" / "(M3)" are milestone deliverables; they appear here only so the backlog is complete, with their status. The single text field (M0, v0.1.0) exists and is not listed. M1-M3 are implemented and not yet tagged.
 - "(found in review)" = added while reviewing the docs, not part of the original seed list.
 
 ---
@@ -16,10 +16,10 @@ How to read the tables:
 
 | Feature | What it is / why | Needs | Priority | Status |
 |---------|------------------|-------|----------|--------|
-| Password field | Text field without echo (mask or nothing), buffer wipe on cancel / finish; reuses the `toi_form_wipe` contract (M3) | none | P1 | Planned |
-| Select (single) | One choice from a list, bound to an index or string out pointer (M1) | Ishidatami >= v0.3.0 (List) | P1 | Planned |
+| Password field | Text field without echo (mask or nothing), buffer wipe on cancel / finish; reuses the `toi_form_wipe` contract (M3) | none | P1 | Done in M3 (v0.4.0, untagged): masked, wiped on cancel and by `toi_form_wipe` |
+| Select (single) | One choice from a list, bound to an index or string out pointer (M1) | Ishidatami >= v0.3.0 (List) | P1 | Done in M1 (v0.2.0, untagged), bound to an index |
 | Multi-select | Several choices with toggle marks; optional min / max selections; result as a bitset or index array | Ishidatami >= v0.3.0 (List; toggle marks to be checked) | P1 | Planned |
-| Confirm | Yes / no field with a default (M2) | Ishidatami >= v0.3.0 (Confirm) | P1 | Planned |
+| Confirm | Yes / no field with a default (M2) | Ishidatami >= v0.3.0 (Confirm) | P1 | Done in M2 (v0.3.0, untagged) |
 | Note (static text) | Non-input row: explanatory text, section heading or warning; skipped by navigation | none | P2 | Planned |
 | Multi-line text | Several lines of input with scrolling (notes, descriptions); bounded caller buffer | Ishidatami (new: editable multi-line widget; Viewport is read-only) | P2 | Planned |
 | Filterable select | Select with a type-to-filter input above the list, for long option lists | Ishidatami (new: list filtering) | P2 | Idea |
@@ -38,7 +38,7 @@ How to read the tables:
 
 | Feature | What it is / why | Needs | Priority | Status |
 |---------|------------------|-------|----------|--------|
-| Multi-field navigation | Next / previous field with Tab / Shift+Tab / arrows, submit on the last field (M1) | none | P1 | Planned |
+| Multi-field navigation | Next / previous field with Tab / Shift+Tab / arrows, submit on the last field (M1) | none | P1 | Done in M1 (v0.2.0, untagged) |
 | Groups / pages | Fields grouped into pages with next / prev and a progress indicator ("step 2 of 4") | Ishidatami >= v0.3.0 (Progress) | P1 | Planned |
 | Conditional / dynamic fields | Visibility and option lists computed from earlier answers through app callbacks; hidden fields are skipped and excluded from validation | none | P2 | Planned |
 | Field titles, descriptions, inline help | Title, a one-line description and optional help text per field (shown on focus) | none | P2 | Planned |
@@ -53,14 +53,14 @@ How to read the tables:
 
 | Feature | What it is / why | Needs | Priority | Status |
 |---------|------------------|-------|----------|--------|
-| Required, min / max length | Built-in validators; messages are data in the model (M2) | none | P1 | Planned |
+| Required, min / max length | Built-in validators; messages are data in the model (M2) | none | P1 | Required and min length done in M2 (v0.3.0, untagged); max length is the field's `max_chars` limit, no message |
 | Numeric range | Min / max for number fields, with a clear message | none | P1 | Planned |
 | Pattern | Match against a simple pattern (character classes, prefix / suffix, length); a full regular-expression engine is not in the C standard library, so scope is open | none | P2 | Idea |
 | Custom callback validator | App function `(value, ctx) -> error string or NULL`; the escape hatch for anything else | none | P1 | Planned |
-| Per-field and whole-form validation | Field validators on leave / submit and form validators on submit (M2) | none | P1 | Planned |
+| Per-field and whole-form validation | Field validators on leave / submit and form validators on submit (M2) | none | P1 | Done in M2 (v0.3.0, untagged): per field on leave, every field on submit; form-level rules over several fields are the cross-field item |
 | Cross-field validation | A rule over several values ("end after start", "passwords match"); error attached to a named field | none | P2 | Planned |
 | Validation timing (found in review) | Choose per form: on change, on leave, or on submit only | none | P2 | Idea |
-| Error layout | Inline error under the field, optional error summary at the top; golden-tested (M3) | Irodori >= v0.2.0 | P1 | Planned |
+| Error layout | Inline error under the field, optional error summary at the top; golden-tested (M3) | Irodori >= v0.2.0 | P1 | Inline error under the field and golden snapshots done in M3 (v0.4.0, untagged); the error summary at the top is not done |
 | Warnings (found in review) | A non-blocking message severity ("this looks unusual, continue?") next to errors | none | P3 | Idea |
 | Input masks (found in review) | Auto-formatting while typing (phone, card-like groups); display only, value stays raw | none | P3 | Idea |
 | Async validation | Validation that waits for I/O (for example a lookup). **Not planned**: validators stay pure and synchronous; apps check after submit | none | P3 | Idea |
@@ -71,7 +71,7 @@ How to read the tables:
 
 | Feature | What it is / why | Needs | Priority | Status |
 |---------|------------------|-------|----------|--------|
-| Caller variables / pointers | Each field binds an app-owned out pointer at creation; no allocation, no reflection (M0 does this for the text buffer) | none | P1 | Planned |
+| Caller variables / pointers | Each field binds an app-owned out pointer at creation; no allocation, no reflection (M0 does this for the text buffer) | none | P1 | Done for every field kind (text / password buffer, select `int`, confirm `bool`) |
 | Struct-of-results helper | Table-driven binding: an array of `{name, kind, offset}` filled into one caller struct (`offsetof`) | none | P2 | Idea |
 | Wipe-able secrets | Mark any field secret; one call (and cancel) wipes all of them; no copies kept inside the form | none | P1 | Planned |
 | Result serialization (found in review) | Write the answers as `name=value` lines (or JSON) into a caller buffer; lets Kogatana print multi-field results | none | P2 | Idea |
@@ -87,7 +87,7 @@ How to read the tables:
 | Theme struct | One struct of Irodori styles (label, focus, error, hint, placeholder) passed to the form | Irodori >= v0.2.0 | P2 | Planned |
 | Built-in themes | Light, dark and high-contrast presets; colors degrade per capability level through Irodori | Irodori >= v0.2.0 | P2 | Planned |
 | Accessible / plain mode | Line-by-line prompts, no cursor movement, screen-reader friendly, and a non-tty fallback. Needs a line I/O path that is not the Chakai loop; who owns it is open | Chakai or the app (new: line-mode I/O; Toi stays free of console I/O) | P1 | Idea |
-| Configurable keymaps | Rebind navigation / submit / cancel keys; documented default map (M3) | none | P2 | Planned |
+| Configurable keymaps | Rebind navigation / submit / cancel keys; documented default map (M3) | none | P2 | The default map is documented ([keymap.md](keymap.md), M3); rebinding is not done: Planned |
 | Vim-style keymap option | `j` / `k` / `h` / `l` navigation preset (not while editing text) | none | P3 | Idea |
 | Help line | Bottom hint row generated from the active keymap and the focused field | none | P2 | Planned |
 | i18n hooks | App-supplied strings for hints and built-in error messages (message ids + lookup callback); no locale logic inside Toi | none | P3 | Idea |
@@ -115,7 +115,7 @@ How to read the tables:
 
 | Feature | What it is / why | Needs | Priority | Status |
 |---------|------------------|-------|----------|--------|
-| Snapshot tests for layouts | Golden renders of every field kind and error layout at several sizes and color levels (M3) | none | P1 | Planned |
+| Snapshot tests for layouts | Golden renders of every field kind and error layout at several sizes and color levels (M3) | none | P1 | Error layouts, every field kind and several sizes done in M3 (plain text; color levels only checked for the styles used) |
 | Key-sequence fuzzing (found in review) | Random keys, resizes and sizes (including 0 and 1024+) must never crash or write outside caller buffers | none | P2 | Planned |
 | Windows console check (found in review) | Run the form tests on native Windows Terminal / conhost (today: CI unit tests only) | Kuchi (Windows backend verified) | P2 | Planned |
 | API freeze checklist (found in review) | What must hold for v1.0.0: field catalog, validator API, result API, keymap doc | none | P2 | Planned |

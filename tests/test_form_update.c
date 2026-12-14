@@ -41,7 +41,7 @@ TEST(typing_inserts_text_and_keeps_running)
     feed(&f, "type:hello");
     TT_CHECK_STR(buf, "hello");
     TT_CHECK_EQ(f.status, TOI_STATUS_RUNNING);
-    TT_CHECK(f.input.focused);
+    TT_CHECK(f.fields[0].input.focused);
 }
 
 TEST(enter_submits_and_the_text_stays_in_the_buffer)
@@ -55,7 +55,7 @@ TEST(enter_submits_and_the_text_stays_in_the_buffer)
     TT_CHECK_EQ(f.status, TOI_STATUS_SUBMITTED);
     TT_CHECK_STR(buf, "ok");
     TT_CHECK(toi_form_finished(&f, &r) && r.ok);
-    TT_CHECK(!f.input.focused); /* a finished form shows no caret */
+    TT_CHECK(!f.fields[0].input.focused); /* a finished form shows no caret */
 }
 
 TEST(enter_on_an_empty_field_is_a_valid_submit)
@@ -216,14 +216,14 @@ TEST(resize_messages_record_the_size)
     make(&f, buf, sizeof buf, 0);
     feed(&f, "resize:100x30");
     TT_CHECK(f.cols == 100 && f.rows == 30);
-    TT_CHECK_EQ(f.input.width, 98); /* the field leaves room for the "> " prompt */
+    TT_CHECK_EQ(f.fields[0].input.width, 98); /* the field leaves room for the "> " prompt */
     feed(&f, "resize:2x1");
     TT_CHECK(f.cols == 2 && f.rows == 1);
-    TT_CHECK_EQ(f.input.width, 2); /* too narrow for a prompt: the field gets all of it */
+    TT_CHECK_EQ(f.fields[0].input.width, 2); /* too narrow for a prompt: the field gets all of it */
     feed(&f, "resize:5000x5000");
     TT_CHECK(f.cols == TOI_MAX_VIEW_WIDTH && f.rows == TOI_MAX_VIEW_HEIGHT);
     feed(&f, "resize:0x0");
-    TT_CHECK(f.cols == 0 && f.input.width == 0);
+    TT_CHECK(f.cols == 0 && f.fields[0].input.width == 0);
     TT_CHECK_EQ(f.status, TOI_STATUS_RUNNING);
 }
 

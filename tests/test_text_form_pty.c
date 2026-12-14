@@ -15,13 +15,14 @@
 
 #define ERR_PREFIX "text_form: "
 
-/* Spawn with `args`, wait for the alt screen and the first frame (label + hint + placeholder). */
+/* Spawn with `args`, wait for the alt screen and the first frame (hint, then label). */
 static int start_and_wait_first_frame(const char *const *args, const char *label)
 {
     if (start_args(80, 24, args) != 0) {
         return 0;
     }
-    if (!expect(ALT_ENTER) || !expect(label) || !expect("Enter submit  Esc cancel")) {
+    /* the frame draws the hint row first, then the field (label, control last) */
+    if (!expect(ALT_ENTER) || !expect("Enter submit  Esc cancel") || !expect(label)) {
         return 0;
     }
     CHECK(termios_is_raw());
